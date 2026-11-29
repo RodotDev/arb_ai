@@ -53,6 +53,15 @@ void main() {
       ).contains('App context for all strings: A recipe sharing app.');
     });
 
+    test('asks for the plural placeholder instead of #', () {
+      check(
+          TranslationPrompt.instructions(targetLanguage: 'fr', config: config),
+        )
+        ..contains('the plural placeholder exactly as the source does')
+        ..contains('Never introduce # in a plural branch')
+        ..not((it) => it.contains('with # instead'));
+    });
+
     test('omits the file context line when absent', () {
       check(
         TranslationPrompt.instructions(targetLanguage: 'pt', config: config),

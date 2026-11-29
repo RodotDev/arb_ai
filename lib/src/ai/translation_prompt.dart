@@ -44,7 +44,7 @@ abstract final class TranslationPrompt {
       '- For plural and select expressions, translate ONLY the human-readable '
       'text inside each branch. Keep the selector variable, the category '
       'keywords (zero, one, two, few, many, other, =0, =1, male, female, ...) '
-      'and the # symbol unchanged.',
+      'and any # the source uses unchanged.',
     );
     buffer.writeln(
       '- For plurals, use the CLDR plural categories required by the target '
@@ -58,7 +58,8 @@ abstract final class TranslationPrompt {
       '"=2", unless the target language requires the "zero" / "two" category: '
       'then put the translated message in that category instead, and if the '
       'category also covers other numbers in the target language, phrase it '
-      'with # so it reads correctly for all of them.',
+      'with the plural placeholder (e.g. {count}) so it reads correctly for '
+      'all of them.',
     );
     buffer.writeln(
       '- Do not include both explicit and category-based selectors for the same numeric value '
@@ -85,10 +86,15 @@ abstract final class TranslationPrompt {
     }
     buffer.writeln(
       '- Inside category keyword branches (one, two, few, many, other), write '
-      'the count with # instead of a literal digit: a category can cover '
-      'several numbers in the target language (e.g. "one" also covers 0 in '
-      'French and Portuguese, and 21 in Russian). Literal digits are only '
-      'safe in exact-value branches such as "=0" or "=2".',
+      'the count with the plural placeholder exactly as the source does (e.g. '
+      '{count}), never as a literal digit: a category can cover several '
+      'numbers in the target language (e.g. "one" also covers 0 in French and '
+      'Portuguese, and 21 in Russian). Exact-value branches such as "=0" or '
+      '"=1" may keep their own wording.',
+    );
+    buffer.writeln(
+      '- Never introduce # in a plural branch when the source does not use it: '
+      'Flutter gen-l10n does not replace # with the number.',
     );
     buffer.writeln(
       "- If a message contains any {...} expression, escape every literal "

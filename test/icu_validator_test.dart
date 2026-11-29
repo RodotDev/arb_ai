@@ -262,4 +262,54 @@ void main() {
       check(validResult.isValid).isTrue();
     });
   });
+
+  group('IcuValidator # in plural branches', () {
+    const source = '{count, plural, =1{1 person} other{{count} people}}';
+
+    test('rejects # when the source uses the placeholder', () {
+      final result = IcuValidator.validate(
+        key: 'people',
+        source: source,
+        target: '{count, plural, one{# personne} other{# personnes}}',
+        targetLanguage: 'fr',
+      );
+      check(result.isValid).isFalse();
+      check(
+        result.error,
+      ).isNotNull().contains('Write the count as {count} instead');
+    });
+
+    test('rejects # nested inside a select within the plural', () {
+      final result = IcuValidator.validate(
+        key: 'people',
+        source:
+            '{count, plural, other{{gender, select, male{{count} men} other{{count} people}}}}',
+        target:
+            '{count, plural, other{{gender, select, male{# hommes} other{{count} personnes}}}}',
+        targetLanguage: 'fr',
+      );
+      check(result.isValid).isFalse();
+    });
+
+    test('accepts the placeholder the source uses', () {
+      final result = IcuValidator.validate(
+        key: 'people',
+        source: source,
+        target:
+            '{count, plural, one{{count} personne} other{{count} personnes}}',
+        targetLanguage: 'fr',
+      );
+      check(result.isValid).isTrue();
+    });
+
+    test('accepts # when the source uses it too', () {
+      final result = IcuValidator.validate(
+        key: 'people',
+        source: '{count, plural, =1{1 person} other{# people}}',
+        target: '{count, plural, one{# personne} other{# personnes}}',
+        targetLanguage: 'fr',
+      );
+      check(result.isValid).isTrue();
+    });
+  });
 }

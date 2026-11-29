@@ -9,6 +9,7 @@
 ### Fixed
 
 - A regional glossary (e.g. `pt_PT`) replaced the base-language glossary (`pt`) instead of extending it, so every base term was lost for that region. The regional entry is now merged over the base one: the target gets all base terms plus its regional terms, and a regional term wins when both define it. Language keys still match regardless of case and separator (`pt_PT` equals `pt-pt`).
+- Plural translations could show a raw `#` (e.g. "up to # people") in Flutter apps, because the prompt asked for `#` and Flutter gen-l10n does not replace it with the number. The prompt now asks for the plural's own placeholder (e.g. `{count}`) as the source writes it, and a target that adds `#` where the source has none fails validation with feedback naming the placeholder, so the retry loop corrects it.
 
 ## [0.4.1] - 2026-11-18
 

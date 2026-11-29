@@ -424,6 +424,12 @@ class IcuValidator {
 
       // Enforce target-language CLDR plural rules
       if (sExpr.type == 'plural') {
+        // Flutter gen-l10n leaves # as literal text instead of the number.
+        if (tExpr.usesHash && !sExpr.usesHash) {
+          return ValidationResult.invalid(
+            'Plural expression for "${sExpr.varName}" uses #, which Flutter gen-l10n does not replace with the number. Write the count as {${sExpr.varName}} instead, as the source does.',
+          );
+        }
         if (tExpr.categories.contains('=1') &&
             tExpr.categories.contains('one')) {
           return ValidationResult.invalid(
@@ -483,7 +489,7 @@ class IcuValidator {
           if (tExpr.countlessCategories.contains(category) &&
               !tExpr.countlessCategories.contains('other')) {
             return ValidationResult.invalid(
-              'The "$category" category matches more than one number in "$targetLanguage", so its text for "${sExpr.varName}" must show the count with # (like the "other" branch) instead of a message for one exact value.',
+              'The "$category" category matches more than one number in "$targetLanguage", so its text for "${sExpr.varName}" must show the count with {${sExpr.varName}} (like the "other" branch) instead of a message for one exact value.',
             );
           }
         }
@@ -529,6 +535,19 @@ class IcuValidator {
     );
   }
 
+  /// Whether any literal text in [nodes], nested expressions included,
+  /// contains `#`.
+  static bool _containsHash(List<IcuNode> nodes) {
+    return nodes.any(
+      (node) => switch (node) {
+        LiteralNode(:final text) => text.contains('#'),
+        PluralNode(:final categories) ||
+        SelectNode(:final categories) => categories.values.any(_containsHash),
+        _ => false,
+      },
+    );
+  }
+
   /// Recursively extracts information about all plural and select expressions.
   static List<_ComplexExprInfo> _getComplexExpressions(List<IcuNode> nodes) {
     final list = <_ComplexExprInfo>[];
@@ -543,6 +562,7 @@ class IcuValidator {
               for (final entry in node.categories.entries)
                 if (!_showsCount(entry.value, node.name)) entry.key,
             },
+            usesHash: node.categories.values.any(_containsHash),
           ),
         );
         for (final catNodes in node.categories.values) {
@@ -571,10 +591,14 @@ class _ComplexExprInfo {
   /// Plural categories whose text never shows the count.
   final Set<String> countlessCategories;
 
+  /// Whether a plural branch contains `#`.
+  final bool usesHash;
+
   const _ComplexExprInfo(
     this.type,
     this.varName,
     this.categories, {
     this.countlessCategories = const {},
+    this.usesHash = false,
   });
 }
