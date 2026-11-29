@@ -119,7 +119,7 @@ abstract final class TranslationPrompt {
     }
 
     final glossary = _glossaryFor(targetLanguage, config);
-    if (glossary != null && glossary.isNotEmpty) {
+    if (glossary.isNotEmpty) {
       buffer.writeln(
         'Strictly apply the following glossary mappings if the term/concept matches:',
       );
@@ -191,21 +191,21 @@ abstract final class TranslationPrompt {
     return langCode;
   }
 
-  /// Finds the glossary for [targetLanguage], falling back to its base
-  /// language (e.g. `pt` for `pt_BR`).
-  static Map<String, String>? _glossaryFor(
+  /// The glossary for [targetLanguage]: its base language's terms (e.g. `pt`
+  /// for `pt_PT`) with the regional ones applied on top, so a regional term
+  /// overrides the base one.
+  static Map<String, String> _glossaryFor(
     String targetLanguage,
     ArbAiConfig config,
   ) {
-    for (final wanted in [
-      _normalize(targetLanguage),
-      _baseLanguage(targetLanguage),
-    ]) {
-      for (final entry in config.glossary.entries) {
-        if (_normalize(entry.key) == wanted) return entry.value;
-      }
-    }
-    return null;
+    Map<String, String> termsFor(String langCode) => {
+      for (final entry in config.glossary.entries)
+        if (_normalize(entry.key) == langCode) ...entry.value,
+    };
+    return {
+      ...termsFor(_baseLanguage(targetLanguage)),
+      ...termsFor(_normalize(targetLanguage)),
+    };
   }
 
   static String _normalize(String langCode) =>
@@ -217,15 +217,21 @@ abstract final class TranslationPrompt {
   static const _languageNames = {
     'pt': 'Portuguese',
     'pt-br': 'Brazilian Portuguese',
+    'pt-pt': 'European Portuguese (Portugal)',
     'es': 'Spanish',
     'es-419': 'Latin American Spanish',
+    'es-es': 'European Spanish (Spain)',
     'zh': 'Chinese',
     'zh-hans': 'Simplified Chinese',
     'zh-hant': 'Traditional Chinese',
     'en': 'English',
     'en-us': 'American English',
     'en-gb': 'British English',
+    'en-au': 'Australian English',
+    'en-ca': 'Canadian English',
     'fr': 'French',
+    'fr-fr': 'French (France)',
+    'fr-ca': 'Canadian French',
     'de': 'German',
     'it': 'Italian',
     'ja': 'Japanese',

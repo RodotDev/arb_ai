@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.2] - 2026-11-29
+
+### Added
+
+- Explicit language names for `pt_PT` (European Portuguese), `es_ES` (European Spanish), `fr_FR`, `fr_CA`, `en_AU` and `en_CA`, so the model is told the variant instead of a generic "Portuguese (Region: PT)".
+
+### Fixed
+
+- A regional glossary (e.g. `pt_PT`) replaced the base-language glossary (`pt`) instead of extending it, so every base term was lost for that region. The regional entry is now merged over the base one: the target gets all base terms plus its regional terms, and a regional term wins when both define it. Language keys still match regardless of case and separator (`pt_PT` equals `pt-pt`).
+
 ## [0.4.1] - 2026-11-18
 
 ### Added

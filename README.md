@@ -57,11 +57,14 @@ targets:
 tone: formal
 
 # Glossary to force specific target-language translations (optional).
-# Supports smart regional fallbacks (e.g. if translating into 'pt_BR', the engine will fall back to using 'pt' glossary rules if no exact regional match is configured).
+# A regional entry is merged over its base language: 'pt_PT' gets every 'pt'
+# term plus its own, and its own wins on conflicts. 'pt_BR' (no entry) uses 'pt'.
 glossary:
   pt:
     hello: oi
     world: mundo
+  pt_PT:
+    hello: olá
   es:
     hello: hola
   pl:

@@ -59,4 +59,78 @@ void main() {
       ).not((it) => it.contains('App context'));
     });
   });
+
+  group('TranslationPrompt glossary', () {
+    String prompt(String target, Map<String, Map<String, String>> glossary) =>
+        TranslationPrompt.instructions(
+          targetLanguage: target,
+          config: ArbAiConfig.defaults().copyWith(glossary: glossary),
+        );
+
+    String rule(String term, String translation) =>
+        '- "$term" must be translated as "$translation"';
+
+    final glossary = {
+      'pt': {'owner': 'proprietário', 'plan': 'plano'},
+      'pt-pt': {'owner': 'titular', 'photo': 'fotografia'},
+    };
+
+    test('merges the regional glossary over the base one', () {
+      check(prompt('pt_PT', glossary))
+        ..contains(rule('owner', 'titular'))
+        ..contains(rule('plan', 'plano'))
+        ..contains(rule('photo', 'fotografia'))
+        ..not((it) => it.contains(rule('owner', 'proprietário')));
+    });
+
+    test('uses the base glossary when there is no regional entry', () {
+      check(prompt('pt_BR', glossary))
+        ..contains(rule('owner', 'proprietário'))
+        ..contains(rule('plan', 'plano'))
+        ..not((it) => it.contains('fotografia'));
+    });
+
+    test('uses only the base glossary for the base language', () {
+      check(prompt('pt', glossary))
+        ..contains(rule('owner', 'proprietário'))
+        ..not((it) => it.contains('fotografia'));
+    });
+
+    test('uses a regional glossary without a base one', () {
+      check(
+        prompt('es_ES', {
+          'ES_es': {'settings': 'ajustes'},
+        }),
+      ).contains(rule('settings', 'ajustes'));
+    });
+
+    test('omits the glossary section without matching terms', () {
+      check(
+        prompt('fr_FR', glossary),
+      ).not((it) => it.contains('glossary mappings'));
+    });
+  });
+
+  group('TranslationPrompt.languageName', () {
+    test('names regional variants explicitly', () {
+      check(
+        TranslationPrompt.languageName('pt_PT'),
+      ).equals('European Portuguese (Portugal)');
+      check(
+        TranslationPrompt.languageName('es-ES'),
+      ).equals('European Spanish (Spain)');
+      check(TranslationPrompt.languageName('fr_FR')).equals('French (France)');
+      check(TranslationPrompt.languageName('fr_CA')).equals('Canadian French');
+      check(
+        TranslationPrompt.languageName('en_AU'),
+      ).equals('Australian English');
+      check(TranslationPrompt.languageName('en_CA')).equals('Canadian English');
+    });
+
+    test('falls back to the base name and region code', () {
+      check(
+        TranslationPrompt.languageName('pt_AO'),
+      ).equals('Portuguese (Region: AO)');
+    });
+  });
 }
