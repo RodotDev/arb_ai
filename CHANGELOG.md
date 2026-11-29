@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.3] - 2026-11-29
+
+### Fixed
+
+- Translations could show doubled apostrophes (e.g. "You''ve used 80%") in Flutter apps. The prompt told the model to double every apostrophe in a message with a placeholder, but gen-l10n only reads `''` as one apostrophe when `use-escaping` is enabled in `l10n.yaml`. `arb_ai` now reads `use-escaping` from `l10n.yaml`: without it (the gen-l10n default) the model is asked for single apostrophes and a target that adds `''` fails validation; with it, every literal apostrophe must be doubled, in plain messages too.
+- ICU validation now reads apostrophes the way gen-l10n does for the configured mode instead of following ICU quoting rules: without `use-escaping` an apostrophe is always literal text, and with it a lone apostrophe is a syntax error.
+
 ## [0.4.2] - 2026-11-29
 
 ### Added

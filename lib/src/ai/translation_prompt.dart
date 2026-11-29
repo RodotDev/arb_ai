@@ -97,10 +97,13 @@ abstract final class TranslationPrompt {
       'Flutter gen-l10n does not replace # with the number.',
     );
     buffer.writeln(
-      "- If a message contains any {...} expression, escape every literal "
-      "apostrophe/single quote by doubling it (' becomes '') per ICU "
-      'MessageFormat rules. Leave apostrophes untouched in plain messages '
-      'without any {...} expression.',
+      config.useEscaping
+          ? "- Write every literal apostrophe/single quote as '' in every "
+                "message, with or without {...}: Flutter gen-l10n reads a "
+                "lone ' as the start of quoted text. Keep any quoted span "
+                "from the source (e.g. '{' or '}') as it is."
+          : "- Write apostrophes/single quotes as a single ' and never "
+                "double them: Flutter gen-l10n prints '' as two apostrophes.",
     );
     buffer.writeln(
       '- Preserve leading and trailing whitespace and line breaks (\\n) exactly '

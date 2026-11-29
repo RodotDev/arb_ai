@@ -88,14 +88,20 @@ abstract class IcuVisitor {
   void visitSelect(SelectNode node);
 }
 
-/// Recursive descent parser for the ICU message format.
+/// Recursive descent parser for the ICU message format, reading apostrophes
+/// the way Flutter gen-l10n does.
 class IcuParser {
   /// The raw input string containing the ICU message template.
   final String input;
+
+  /// Whether single quotes are escaping syntax (`use-escaping` in
+  /// `l10n.yaml`). When false, an apostrophe is always literal text.
+  final bool useEscaping;
+
   int _pos = 0;
 
   /// Creates an [IcuParser] with the given raw [input] message string.
-  IcuParser(this.input);
+  IcuParser(this.input, {this.useEscaping = false});
 
   /// Parses the input string and returns a list of top-level AST nodes.
   List<IcuNode> parse() {
@@ -114,10 +120,8 @@ class IcuParser {
 
     while (_pos < input.length) {
       final char = input[_pos];
-      if (char == "'") {
-        // Apostrophes are the ICU MessageFormat quoting character and must be
-        // resolved before brace handling so that escaped/quoted braces are not
-        // mistaken for placeholders.
+      if (useEscaping && char == "'") {
+        // Resolve quoting before braces so quoted braces stay literal.
         _consumeQuote(sb);
       } else if (char == '{') {
         if (sb.isNotEmpty) {
@@ -139,62 +143,25 @@ class IcuParser {
     return nodes;
   }
 
-  /// Resolves an apostrophe at the current position following ICU
-  /// MessageFormat quoting rules (the default `DOUBLE_OPTIONAL` mode used by
-  /// Flutter `gen_l10n`/`intl`) and appends the resulting literal text to [sb].
-  ///
-  /// Rules:
-  /// - `''` is an escaped literal apostrophe.
-  /// - A lone apostrophe only *starts* a quoted span when immediately followed
-  ///   by a syntax character (`{`, `}`, `#`, `|`); inside that span those
-  ///   characters lose their special meaning until the closing apostrophe.
-  /// - Otherwise the apostrophe is treated as a literal character (so ordinary
-  ///   apostrophes, e.g. French `l'utilisateur`, are left untouched).
+  /// Resolves a quoted span at the current position as gen-l10n does with
+  /// `use-escaping`: `''` is a literal apostrophe, `'...'` is literal text,
+  /// and an apostrophe without a closing one is a syntax error.
   void _consumeQuote(StringBuffer sb) {
-    // Precondition: input[_pos] == "'".
-    _pos++; // Consume the opening apostrophe.
-
-    if (_pos >= input.length) {
-      sb.write("'"); // A trailing lone apostrophe is a literal.
-      return;
+    final end = input.indexOf("'", _pos + 1);
+    if (end == -1) {
+      throw FormatException(
+        "Unmatched single quote at position $_pos: with use-escaping, write a literal apostrophe as ''",
+      );
     }
-
-    // "''" collapses to a single literal apostrophe.
-    if (input[_pos] == "'") {
+    if (end == _pos + 1) {
       sb.write("'");
-      _pos++;
-      return;
+    } else if (_pos > 1 && input[_pos - 1] == "'") {
+      // gen-l10n keeps the quote that follows a closed span ('It''s' -> It's).
+      sb.write(input.substring(_pos, end));
+    } else {
+      sb.write(input.substring(_pos + 1, end));
     }
-
-    // A lone apostrophe is literal unless it escapes a syntax character.
-    if (!_isQuotableSyntax(input[_pos])) {
-      sb.write("'");
-      return;
-    }
-
-    // Quoted span: copy characters literally until the closing apostrophe.
-    while (_pos < input.length) {
-      final char = input[_pos];
-      if (char == "'") {
-        // A doubled apostrophe inside the span is an escaped literal
-        // apostrophe and the span continues.
-        if (_pos + 1 < input.length && input[_pos + 1] == "'") {
-          sb.write("'");
-          _pos += 2;
-          continue;
-        }
-        _pos++; // Consume the closing apostrophe.
-        return;
-      }
-      sb.write(char);
-      _pos++;
-    }
-    // ICU is lenient: an unterminated quote simply runs to the end of input.
-  }
-
-  /// Whether [char] is an ICU syntax character that an apostrophe can escape.
-  bool _isQuotableSyntax(String char) {
-    return char == '{' || char == '}' || char == '#' || char == '|';
+    _pos = end + 1;
   }
 
   IcuNode _parseBraceExpression() {
@@ -346,16 +313,17 @@ class IcuValidator {
   ///
   /// Compares placeholders and complex ICU expressions (plurals/selects) to ensure
   /// they structurally match the [source] ICU message and adhere to the [targetLanguage]
-  /// rules.
+  /// rules. [useEscaping] mirrors `use-escaping` in `l10n.yaml`.
   static ValidationResult validate({
     required String key,
     required String source,
     required String target,
     required String targetLanguage,
+    bool useEscaping = false,
   }) {
     List<IcuNode> sourceNodes;
     try {
-      sourceNodes = IcuParser(source).parse();
+      sourceNodes = IcuParser(source, useEscaping: useEscaping).parse();
     } catch (e) {
       return ValidationResult.invalid(
         'Source key "$key" has invalid ICU syntax: $e',
@@ -364,10 +332,17 @@ class IcuValidator {
 
     List<IcuNode> targetNodes;
     try {
-      targetNodes = IcuParser(target).parse();
+      targetNodes = IcuParser(target, useEscaping: useEscaping).parse();
     } catch (e) {
       return ValidationResult.invalid(
         'Target translation for "$key" has invalid ICU syntax: $e',
+      );
+    }
+
+    // Without use-escaping, gen-l10n prints '' as two apostrophes.
+    if (!useEscaping && target.contains("''") && !source.contains("''")) {
+      return const ValidationResult.invalid(
+        "Target uses '', which Flutter gen-l10n prints as two apostrophes. Write a single apostrophe (') instead, as the source does.",
       );
     }
 

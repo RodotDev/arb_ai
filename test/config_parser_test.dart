@@ -138,6 +138,20 @@ template-arb-file: my_app_en.arb
       try {
         final config = ConfigParser.parse('provider: gemini');
         check(config.sourceArb).equals('src/localization/my_app_en.arb');
+        check(config.useEscaping).isFalse();
+      } finally {
+        if (l10nFile.existsSync()) {
+          l10nFile.deleteSync();
+        }
+      }
+    });
+
+    test('parse() reads use-escaping from l10n.yaml', () {
+      final l10nFile = File('l10n.yaml');
+      l10nFile.writeAsStringSync('use-escaping: true');
+      try {
+        check(ConfigParser.parse('provider: gemini').useEscaping).isTrue();
+        check(ConfigParser.parse('').useEscaping).isTrue();
       } finally {
         if (l10nFile.existsSync()) {
           l10nFile.deleteSync();
@@ -148,6 +162,7 @@ template-arb-file: my_app_en.arb
     test('parse() falls back to defaults when l10n.yaml is missing', () {
       final config = ConfigParser.parse('provider: gemini');
       check(config.sourceArb).equals('lib/l10n/app_en.arb');
+      check(config.useEscaping).isFalse();
     });
 
     test('parse() throws FormatException on invalid batch_size format', () {

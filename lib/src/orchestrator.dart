@@ -515,6 +515,7 @@ class ArbAiOrchestrator {
           source: sourceVal,
           target: targetVal,
           targetLanguage: targetLanguage,
+          useEscaping: config.useEscaping,
         );
 
         if (valResult.isValid) {

@@ -3,83 +3,117 @@ import 'package:test/test.dart';
 import 'package:arb_ai/src/arb/icu_validator.dart';
 
 void main() {
-  group('IcuParser quoting (ICU DOUBLE_OPTIONAL)', () {
-    test('collapses a doubled apostrophe into a single literal', () {
-      final nodes = IcuParser("It''s here").parse();
-      check(nodes).length.equals(1);
-      check((nodes.single as LiteralNode).text).equals("It's here");
+  group('IcuParser without use-escaping', () {
+    test('keeps every apostrophe as literal text', () {
+      final nodes = IcuParser("L'utilisateur {name} isn''t here").parse();
+      check((nodes.first as LiteralNode).text).equals("L'utilisateur ");
+      check((nodes.last as LiteralNode).text).equals(" isn''t here");
     });
 
-    test('keeps an ordinary apostrophe as a literal', () {
-      final nodes = IcuParser("L'utilisateur {name}").parse();
-      check((nodes.first as LiteralNode).text).equals("L'utilisateur ");
+    test('does not quote braces', () {
       check(
-        nodes.whereType<PlaceholderNode>().map((n) => n.name),
-      ).deepEquals(['name']);
+        () => IcuParser("Press '{' then '}'").parse(),
+      ).throws<FormatException>();
+    });
+  });
+
+  group('IcuParser with use-escaping', () {
+    List<IcuNode> parse(String input) =>
+        IcuParser(input, useEscaping: true).parse();
+
+    test('reads a doubled apostrophe as one apostrophe', () {
+      check(
+        (parse("It''s here").single as LiteralNode).text,
+      ).equals("It's here");
     });
 
     test('treats quoted braces as literal text, not a placeholder', () {
-      final nodes = IcuParser("Press '{' then '}'").parse();
+      final nodes = parse("Press '{' then '}'");
       check(nodes.whereType<PlaceholderNode>()).isEmpty();
-      check((nodes.single as LiteralNode).text).equals('Press { then }');
+      check(
+        nodes.whereType<LiteralNode>().map((n) => n.text).join(),
+      ).equals('Press { then }');
+    });
+
+    test('matches the gen-l10n documentation example', () {
+      check(
+        parse(
+          "Hello! '{Isn''t}' this a wonderful day?",
+        ).whereType<LiteralNode>().map((n) => n.text).join(),
+      ).equals("Hello! {Isn't} this a wonderful day?");
     });
 
     test('escapes a brace inside a plural branch', () {
-      final nodes = IcuParser(
-        "{count, plural, one{'{'one'}'} other{many}}",
-      ).parse();
-      final plural = nodes.single as PluralNode;
+      final plural =
+          parse("{count, plural, one{'{'one'}'} other{many}}").single
+              as PluralNode;
       check(
         (plural.categories['one']!.single as LiteralNode).text,
       ).equals('{one}');
     });
 
-    test('leniently runs an unterminated quote to the end of input', () {
-      final nodes = IcuParser("oops '{ unclosed").parse();
-      check(nodes.whereType<PlaceholderNode>()).isEmpty();
-      check((nodes.single as LiteralNode).text).equals('oops { unclosed');
+    test('rejects a lone apostrophe', () {
+      check(() => parse("Don't stop")).throws<FormatException>();
     });
   });
 
-  group('IcuValidator with quoting', () {
-    test('accepts ordinary apostrophes in the target', () {
+  group('IcuValidator apostrophes without use-escaping', () {
+    test('accepts single apostrophes in the target', () {
       final result = IcuValidator.validate(
-        key: 'greeting',
-        source: 'The user {name} is here',
-        target: "L'utilisateur {name} est là",
+        key: 'usage',
+        source: "You've used {percent}",
+        target: "Vous avez utilisé {percent} de l'espace",
         targetLanguage: 'fr',
       );
       check(result.isValid).isTrue();
+    });
+
+    test('rejects doubled apostrophes the source does not use', () {
+      final result = IcuValidator.validate(
+        key: 'usage',
+        source: "You've used {percent}",
+        target: "You''ve used {percent}",
+        targetLanguage: 'en_GB',
+      );
+      check(result.isValid).isFalse();
+      check(
+        result.error,
+      ).isNotNull().contains("Write a single apostrophe (') instead");
+    });
+  });
+
+  group('IcuValidator apostrophes with use-escaping', () {
+    ValidationResult validate(String source, String target) =>
+        IcuValidator.validate(
+          key: 'key',
+          source: source,
+          target: target,
+          targetLanguage: 'fr',
+          useEscaping: true,
+        );
+
+    test('accepts doubled apostrophes', () {
+      check(
+        validate("You''ve used {percent}", "Statut d''archivage : {percent}"),
+      ).has((r) => r.isValid, 'isValid').isTrue();
+    });
+
+    test('rejects a lone apostrophe in a plain message', () {
+      final result = validate("Don''t stop", "N'arrêtez pas");
+      check(result.isValid).isFalse();
+      check(result.error).isNotNull().contains('Unmatched single quote');
     });
 
     test('does not count quoted braces as placeholders', () {
-      final result = IcuValidator.validate(
-        key: 'braces',
-        source: "Use '{' and '}'",
-        target: "Utilisez '{' et '}'",
-        targetLanguage: 'fr',
-      );
-      check(result.isValid).isTrue();
+      check(
+        validate("Use '{' and '}'", "Utilisez '{' et '}'"),
+      ).has((r) => r.isValid, 'isValid').isTrue();
     });
 
-    test('still flags a real extra placeholder next to escaped braces', () {
-      final result = IcuValidator.validate(
-        key: 'braces',
-        source: "Use '{' here",
-        target: "Utilisez '{' {oops}",
-        targetLanguage: 'fr',
-      );
-      check(result.isValid).isFalse();
-    });
-
-    test('handles a doubled apostrophe adjacent to a placeholder', () {
-      final result = IcuValidator.validate(
-        key: 'list',
-        source: 'The {name} list',
-        target: "La liste d''{name}",
-        targetLanguage: 'fr',
-      );
-      check(result.isValid).isTrue();
+    test('still flags a real extra placeholder next to quoted braces', () {
+      check(
+        validate("Use '{' here", "Utilisez '{' {oops}"),
+      ).has((r) => r.isValid, 'isValid').isFalse();
     });
   });
 

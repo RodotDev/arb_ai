@@ -36,6 +36,10 @@ class ArbAiConfig {
   /// Defaults to 100.
   final int batchSize;
 
+  /// Whether Flutter gen-l10n treats single quotes as escaping syntax, read
+  /// from `use-escaping` in `l10n.yaml`. Defaults to false, as in gen-l10n.
+  final bool useEscaping;
+
   /// Creates an [ArbAiConfig] configuration instance manually.
   const ArbAiConfig({
     required this.provider,
@@ -48,6 +52,7 @@ class ArbAiConfig {
     required this.doNotTranslate,
     this.tone,
     this.batchSize = 100,
+    this.useEscaping = false,
   });
 
   /// Creates a default configuration instance.
@@ -76,6 +81,7 @@ class ArbAiConfig {
     List<String>? doNotTranslate,
     String? tone,
     int? batchSize,
+    bool? useEscaping,
   }) {
     return ArbAiConfig(
       provider: provider ?? this.provider,
@@ -88,6 +94,7 @@ class ArbAiConfig {
       doNotTranslate: doNotTranslate ?? this.doNotTranslate,
       tone: tone ?? this.tone,
       batchSize: batchSize ?? this.batchSize,
+      useEscaping: useEscaping ?? this.useEscaping,
     );
   }
 
@@ -105,7 +112,8 @@ class ArbAiConfig {
           _glossaryEquals(glossary, other.glossary) &&
           _listEquals(doNotTranslate, other.doNotTranslate) &&
           tone == other.tone &&
-          batchSize == other.batchSize;
+          batchSize == other.batchSize &&
+          useEscaping == other.useEscaping;
 
   @override
   int get hashCode => Object.hash(
@@ -119,6 +127,7 @@ class ArbAiConfig {
     _hashGlossary(glossary),
     tone,
     batchSize,
+    useEscaping,
   );
 
   static bool _listEquals(List<String> a, List<String> b) {

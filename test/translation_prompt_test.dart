@@ -62,6 +62,25 @@ void main() {
         ..not((it) => it.contains('with # instead'));
     });
 
+    test('never doubles apostrophes without use-escaping', () {
+      check(
+          TranslationPrompt.instructions(targetLanguage: 'fr', config: config),
+        )
+        ..contains("never double them")
+        ..not((it) => it.contains("in every message"));
+    });
+
+    test('doubles every apostrophe with use-escaping', () {
+      check(
+          TranslationPrompt.instructions(
+            targetLanguage: 'fr',
+            config: config.copyWith(useEscaping: true),
+          ),
+        )
+        ..contains("as '' in every message")
+        ..not((it) => it.contains('never double them'));
+    });
+
     test('omits the file context line when absent', () {
       check(
         TranslationPrompt.instructions(targetLanguage: 'pt', config: config),

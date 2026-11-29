@@ -44,6 +44,7 @@ model: gemini-3.5-flash
 
 # Source ARB template (optional)
 # If omitted, arb_ai dynamically infers it from your Flutter `l10n.yaml` file (combining `arb-dir` and `template-arb-file`). Falls back to 'lib/l10n/app_en.arb'.
+# `use-escaping` is read from `l10n.yaml` too, so apostrophes are written the way gen-l10n expects.
 source_arb: lib/l10n/app_en.arb
 
 # Target language codes to translate into (supports regional codes like pt_BR, es_419)

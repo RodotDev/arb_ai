@@ -8,9 +8,11 @@ class ConfigParser {
   /// Parses configuration from a YAML string.
   static ArbAiConfig parse(String yamlContent) {
     final doc = loadYaml(yamlContent);
+    final l10n = _readL10nYaml();
     if (doc == null) {
       return ArbAiConfig.defaults().copyWith(
-        sourceArb: _inferSourceArbFromL10nYaml(),
+        sourceArb: l10n.sourceArb,
+        useEscaping: l10n.useEscaping,
       );
     }
 
@@ -19,7 +21,6 @@ class ConfigParser {
     }
 
     final defaults = ArbAiConfig.defaults();
-    final defaultSourceArb = _inferSourceArbFromL10nYaml();
 
     final provider = doc['provider'] as String? ?? defaults.provider;
     final providerSpec = ProviderRegistry.of(provider);
@@ -27,7 +28,7 @@ class ConfigParser {
     final apiKeyEnv = doc['api_key_env'] as String? ?? defaults.apiKeyEnv;
     final model = doc['model'] as String? ?? providerSpec.defaultModel;
     final baseUrl = doc['base_url'] as String?;
-    final sourceArb = doc['source_arb'] as String? ?? defaultSourceArb;
+    final sourceArb = doc['source_arb'] as String? ?? l10n.sourceArb;
 
     // Validate targets
     final targetsVal = doc['targets'];
@@ -127,6 +128,7 @@ class ConfigParser {
       doNotTranslate: doNotTranslate,
       tone: tone,
       batchSize: batchSize,
+      useEscaping: l10n.useEscaping,
     );
   }
 
@@ -152,28 +154,31 @@ class ConfigParser {
     return parseFile(File(path));
   }
 
-  static String _inferSourceArbFromL10nYaml() {
+  /// Reads the source ARB path and `use-escaping` from Flutter's
+  /// `l10n.yaml`, falling back to gen-l10n's defaults.
+  static ({String sourceArb, bool useEscaping}) _readL10nYaml() {
+    const fallback = (sourceArb: 'lib/l10n/app_en.arb', useEscaping: false);
     final l10nFile = File('l10n.yaml');
-    if (l10nFile.existsSync()) {
-      try {
-        final content = l10nFile.readAsStringSync();
-        final doc = loadYaml(content);
-        if (doc is YamlMap) {
-          final arbDir = doc['arb-dir'] as String? ?? 'lib/l10n';
-          final templateArbFile =
-              doc['template-arb-file'] as String? ?? 'app_en.arb';
-          final cleanArbDir = arbDir.endsWith('/')
-              ? arbDir.substring(0, arbDir.length - 1)
-              : arbDir;
-          final cleanTemplate = templateArbFile.startsWith('/')
-              ? templateArbFile.substring(1)
-              : templateArbFile;
-          return '$cleanArbDir/$cleanTemplate';
-        }
-      } catch (_) {
-        // Fallback silently if parsing error
-      }
+    if (!l10nFile.existsSync()) return fallback;
+    try {
+      final doc = loadYaml(l10nFile.readAsStringSync());
+      if (doc is! YamlMap) return fallback;
+      final arbDir = doc['arb-dir'] as String? ?? 'lib/l10n';
+      final templateArbFile =
+          doc['template-arb-file'] as String? ?? 'app_en.arb';
+      final cleanArbDir = arbDir.endsWith('/')
+          ? arbDir.substring(0, arbDir.length - 1)
+          : arbDir;
+      final cleanTemplate = templateArbFile.startsWith('/')
+          ? templateArbFile.substring(1)
+          : templateArbFile;
+      return (
+        sourceArb: '$cleanArbDir/$cleanTemplate',
+        useEscaping: doc['use-escaping'] == true,
+      );
+    } catch (_) {
+      // Fall back silently if l10n.yaml cannot be parsed.
+      return fallback;
     }
-    return 'lib/l10n/app_en.arb';
   }
 }
